@@ -19,6 +19,8 @@ export default function ParentView({
   approveTaskCompletion, rejectTaskCompletion,
   approveRedeem, rejectRedeem,
   addKid, addTask, deductPoints,
+  updateKidPin, lockDeviceToKidMode, unlockDeviceToFamily,
+  deviceMode, lockedKidId,
   showToast,
 }) {
   const [pTab, setPTab] = useState('overview')
@@ -330,7 +332,7 @@ export default function ParentView({
       {pTab === 'kids' && (
         <div style={{ padding: '20px' }}>
 
-          {/* Kids Progress */}
+          {/* Kids list with PIN management */}
           <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--t1)', marginBottom: 12 }}>Your Kids</div>
 
           {kids.length === 0 ? (
@@ -340,23 +342,37 @@ export default function ParentView({
             </div>
           ) : (
             kids.map(k => (
-              <div key={k.id} className="kid-prog-card">
-                <div className="kpc-av">{k.avatar}</div>
-                <div className="kpc-info">
-                  <div className="kpc-name">
-                    {k.name}
-                    <span style={{ fontSize:12, color:'var(--t3)', fontWeight:400 }}> · age {k.age}</span>
-                  </div>
-                  <div className="kpc-meta">
-                    Level {k.level} · {k.points} pts
-                    {k.streak >= 7 ? ` · 🔥 ${k.streak}-day streak` : ''}
-                  </div>
-                  <div className="kpc-bar">
-                    <div className="kpc-fill" style={{ width: `${k.points % 100}%` }} />
-                  </div>
+              <KidPinCard
+                key={k.id} kid={k}
+                onSetPin={updateKidPin}
+                onLockDevice={lockDeviceToKidMode}
+                deviceMode={deviceMode}
+                lockedKidId={lockedKidId}
+              />
+            ))
+          )}
+
+          <div className="divider" />
+
+          {/* Device mode info */}
+          {deviceMode === 'kid_locked' && (
+            <div style={{
+              background: 'rgba(239,68,68,.06)', border: '1px solid rgba(239,68,68,.15)',
+              borderRadius: 'var(--r-md)', padding: '14px 16px', marginBottom: 16,
+              display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12,
+            }}>
+              <div>
+                <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--red)' }}>🔒 Device locked to Kid Mode</div>
+                <div style={{ fontSize: 12, color: 'var(--t2)', marginTop: 3 }}>
+                  Kids can't access Parent View without your password
                 </div>
               </div>
-            ))
+              <button onClick={unlockDeviceToFamily} style={{
+                background: 'none', border: '1px solid rgba(239,68,68,.3)', borderRadius: 'var(--r-sm)',
+                padding: '6px 12px', fontSize: 12, fontWeight: 700, color: 'var(--red)',
+                cursor: 'pointer', fontFamily: 'var(--f)', flexShrink: 0,
+              }}>Unlock</button>
+            </div>
           )}
 
           <div className="divider" />
@@ -401,5 +417,99 @@ export default function ParentView({
         </div>
       )}
     </>
+  )
+}
+
+/* ── KID PIN CARD ── */
+function KidPinCard({ kid, onSetPin, onLockDevice, deviceMode, lockedKidId }) {
+  const [editing, setEditing] = useState(false)
+  const [pinInput, setPinInput] = useState('')
+  const [saving, setSaving] = useState(false)
+
+  async function savePin() {
+    if (pinInput.length !== 4 || !/^\d{4}$/.test(pinInput)) return
+    setSaving(true)
+    await onSetPin(kid.id, pinInput)
+    setPinInput('')
+    setEditing(false)
+    setSaving(false)
+  }
+
+  const isLockedToThis = deviceMode === 'kid_locked' && lockedKidId === kid.id
+
+  return (
+    <div style={{
+      background: 'var(--s2)', borderRadius: 'var(--r-md)', padding: '14px 16px',
+      marginBottom: 10, border: `1px solid ${isLockedToThis ? 'rgba(245,166,35,.4)' : 'var(--border)'}`,
+    }}>
+      {/* Top row */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: editing ? 14 : 0 }}>
+        <div style={{ fontSize: 32 }}>{kid.avatar}</div>
+        <div style={{ flex: 1 }}>
+          <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--t1)' }}>
+            {kid.name}
+            {isLockedToThis && <span style={{ fontSize:10, background:'var(--gold-soft)', color:'var(--gold)', borderRadius:4, padding:'2px 6px', marginLeft:8, fontWeight:700 }}>LOCKED</span>}
+          </div>
+          <div style={{ fontSize: 12, color: 'var(--t2)', marginTop: 2 }}>
+            Level {kid.level} · {kid.points} pts
+            {kid.pin
+              ? <span style={{ color:'var(--green)', marginLeft:8 }}>● PIN set</span>
+              : <span style={{ color:'var(--red)', marginLeft:8 }}>● No PIN</span>
+            }
+          </div>
+        </div>
+      </div>
+
+      {/* Actions */}
+      {!editing && (
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          <button onClick={() => { setEditing(true); setPinInput('') }} style={{
+            flex: 1, background: 'var(--s3)', border: '1px solid var(--border-med)',
+            borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 12, fontWeight: 700,
+            color: 'var(--t1)', cursor: 'pointer', fontFamily: 'var(--f)',
+          }}>
+            {kid.pin ? '✏️ Change PIN' : '🔐 Set PIN'}
+          </button>
+          <button onClick={() => onLockDevice(kid.id)} style={{
+            flex: 1, background: isLockedToThis ? 'var(--red-soft)' : 'var(--gold-soft)',
+            border: `1px solid ${isLockedToThis ? 'rgba(239,68,68,.2)' : 'rgba(245,166,35,.2)'}`,
+            borderRadius: 'var(--r-sm)', padding: '8px 12px', fontSize: 12, fontWeight: 700,
+            color: isLockedToThis ? 'var(--red)' : 'var(--gold)', cursor: 'pointer', fontFamily: 'var(--f)',
+          }}>
+            {isLockedToThis ? '🔓 Unlock device' : '🔒 Lock this device'}
+          </button>
+        </div>
+      )}
+
+      {/* PIN input */}
+      {editing && (
+        <div>
+          <div style={{ fontSize: 11, fontWeight: 600, color: 'var(--t2)', textTransform: 'uppercase', letterSpacing: '.5px', marginBottom: 8 }}>
+            Enter new 4-digit PIN for {kid.name}
+          </div>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input
+              className="fi" type="password" inputMode="numeric" maxLength={4}
+              placeholder="e.g. 1234" value={pinInput}
+              onChange={e => setPinInput(e.target.value.replace(/\D/g,'').slice(0,4))}
+              style={{ letterSpacing: 8, fontSize: 20, textAlign: 'center' }}
+              autoFocus
+            />
+            <button onClick={savePin} disabled={pinInput.length !== 4 || saving} style={{
+              background: 'var(--green)', border: 'none', borderRadius: 'var(--r-sm)',
+              padding: '11px 16px', fontSize: 13, fontWeight: 700, color: '#0A0A0F',
+              cursor: 'pointer', fontFamily: 'var(--f)', flexShrink: 0,
+            }}>
+              {saving ? '...' : 'Save'}
+            </button>
+            <button onClick={() => setEditing(false)} style={{
+              background: 'var(--s3)', border: '1px solid var(--border)', borderRadius: 'var(--r-sm)',
+              padding: '11px 14px', fontSize: 13, fontWeight: 700, color: 'var(--t2)',
+              cursor: 'pointer', fontFamily: 'var(--f)', flexShrink: 0,
+            }}>✕</button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

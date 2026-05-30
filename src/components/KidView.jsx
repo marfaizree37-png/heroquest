@@ -10,9 +10,9 @@ const CATS = [
 
 export default function KidView({
   kids, tasks, rewardReqs, rewards, campaigns, badges,
-  completeTask, requestRedeem, showToast,
+  completeTask, requestRedeem, showToast, forcedKidId,
 }) {
-  const [activeKidId, setActiveKidId] = useState(kids[0]?.id || null)
+  const [activeKidId, setActiveKidId] = useState(forcedKidId || kids[0]?.id || null)
   const [tab, setTab]                 = useState('home')
   const [completing, setCompleting]   = useState({})
   const [catFilter, setCatFilter]     = useState('all')
@@ -98,23 +98,25 @@ export default function KidView({
         </div>
       )}
 
-      {/* KID SWITCHER */}
-      <div className="kid-bar">
-        {kids.map(k => (
-          <div
-            key={k.id}
-            className={`kchip${k.id === kid.id ? ' on' : ''}`}
-            onClick={() => { setActiveKidId(k.id); setCatFilter('all'); setTab('home') }}
-          >
-            <div className="kchip-av">{k.avatar}</div>
-            <div>
-              <div className="kchip-name">{k.name}</div>
-              <div className="kchip-pts">{k.points} pts</div>
+      {/* KID SWITCHER — hidden when device is locked to this kid */}
+      {!forcedKidId && (
+        <div className="kid-bar">
+          {kids.map(k => (
+            <div
+              key={k.id}
+              className={`kchip${k.id === kid.id ? ' on' : ''}`}
+              onClick={() => { setActiveKidId(k.id); setCatFilter('all'); setTab('home') }}
+            >
+              <div className="kchip-av">{k.avatar}</div>
+              <div>
+                <div className="kchip-name">{k.name}</div>
+                <div className="kchip-pts">{k.points} pts</div>
+              </div>
+              {k.streak >= 7 && <div className="fire-tag">🔥{k.streak}</div>}
             </div>
-            {k.streak >= 7 && <div className="fire-tag">🔥{k.streak}</div>}
-          </div>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
 
       {/* HERO */}
       <div style={{ padding: '16px 20px 0' }}>
